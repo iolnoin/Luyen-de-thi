@@ -5,18 +5,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowRight,
   Award,
   BookOpen,
   Clock,
+  FilePenLine,
   FileText,
   History,
   Layers,
+  MessageSquareMore,
   Play,
   Settings2,
   SlidersHorizontal,
+  Sparkles,
   Target,
   X,
 } from "lucide-react";
+import { getSubjectStudyExtras } from "@/data/dem231";
 import { startExamAttempt } from "@/lib/storage/store";
 import { getSubjectColor } from "@/lib/theme-colors";
 import { cn, formatDateTime, formatDuration } from "@/lib/utils";
@@ -91,6 +96,7 @@ export function SubjectWorkspace({
 }: SubjectWorkspaceProps) {
   const router = useRouter();
   const style = getSubjectColor(subject.color);
+  const studyExtras = getSubjectStudyExtras(subject.slug);
   const [startingKey, setStartingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [customModal, setCustomModal] = useState<CustomModalState | null>(null);
@@ -190,6 +196,129 @@ export function SubjectWorkspace({
         <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950/60 dark:text-rose-300">
           {error}
         </div>
+      )}
+
+      {/* DEM231 Special Study Hub: Oral Exams + Written Skills 1-2-3 + Flashcards/Summaries */}
+      {studyExtras && (
+        <section className="mb-10 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Ôn Thi Chuyên Biệt {subject.name} (Vấn Đáp • Thực Hành • Flashcard)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Thiết kế đúng theo cấu trúc học phần: thi hết môn Vấn đáp, 3 bài thi viết Kĩ năng và thẻ ghi nhớ 9 chủ đề
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-3">
+            {/* Card 1: Oral Final Exams */}
+            {studyExtras.hasOralExams && (
+              <div className="flex flex-col justify-between rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-emerald-900/60 dark:bg-slate-900">
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                    <MessageSquareMore className="h-3.5 w-3.5" />
+                    Thi Kết Thúc Học Phần
+                  </span>
+                  <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+                    Ôn Thi Vấn Đáp (6 Đề)
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Đồng hồ chuẩn bị 60 phút, mở từng lớp Gợi ý → Lời giải từng bước & Bản chất vấn đáp → Mô phỏng Câu 4: Hỏi thêm.
+                  </p>
+                </div>
+
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <Link
+                    href={`/study/oral?subject=${encodeURIComponent(subject.slug)}`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                  >
+                    <span>Vào phòng ôn Vấn đáp</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Card 2: Written Skill Practice 1, 2, 3 */}
+            {studyExtras.hasWrittenSkills && (
+              <div className="flex flex-col justify-between rounded-2xl border border-sky-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-sky-900/60 dark:bg-slate-900">
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 dark:bg-sky-950/70 dark:text-sky-300">
+                    <FilePenLine className="h-3.5 w-3.5" />
+                    Thi Viết Thực Hành (50 phút)
+                  </span>
+                  <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+                    Bài Kĩ Năng 1, 2, 3 ({studyExtras.writtenSkillGroups.reduce((s, g) => s + g.exams.length, 0)} Đề)
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Đủ 15 mã đề thi viết thực hành kèm chức năng Hiện/Ẩn đáp án chi tiết từng ý và ghi chú kiểm tra lỗi sai.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {studyExtras.writtenSkillGroups.map((g) => (
+                      <Link
+                        key={g.order}
+                        href={`/study/written?subject=${encodeURIComponent(subject.slug)}&skill=${g.order}`}
+                        className="rounded-lg border border-sky-200 bg-sky-50/70 px-2.5 py-1 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
+                      >
+                        KN {g.order} ({g.exams.length} đề)
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <Link
+                    href={`/study/written?subject=${encodeURIComponent(subject.slug)}&skill=1`}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700"
+                  >
+                    <span>Làm đề & So đáp án KN 1–3</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+            )}
+
+            {/* Card 3: Flashcards & Topic Summaries */}
+            {studyExtras.hasFlashcards && (
+              <div className="flex flex-col justify-between rounded-2xl border border-amber-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md dark:border-amber-900/60 dark:bg-slate-900">
+                <div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 dark:bg-amber-950/70 dark:text-amber-300">
+                    <Layers className="h-3.5 w-3.5" />
+                    Hệ Thống Hóa Kiến Thức
+                  </span>
+                  <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
+                    Flashcard ({studyExtras.flashcards.length} thẻ) & Đề cương
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Lật thẻ 2 mặt định nghĩa, định lý, công thức & mẹo vấn đáp cho cả 9 chủ đề; lọc Chưa nhớ / Đã thuộc.
+                  </p>
+                </div>
+
+                <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+                  <div className="flex gap-2">
+                    <Link
+                      href={`/study/flashcards?subject=${encodeURIComponent(subject.slug)}&topic=1&tab=flashcards`}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-amber-700"
+                    >
+                      <span>Học Flashcard</span>
+                    </Link>
+                    <Link
+                      href={`/study/flashcards?subject=${encodeURIComponent(subject.slug)}&topic=1&tab=summary`}
+                      className="inline-flex items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                    >
+                      Đề cương
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
       )}
 
       {/* Section 1: Skill Tests */}
@@ -400,8 +529,26 @@ export function SubjectWorkspace({
                       className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-700"
                     >
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>{isLoading ? "Đang tạo đề..." : "Vào thi"}</span>
+                      <span>{isLoading ? "Đang tạo đề..." : studyExtras ? "Trắc nghiệm" : "Vào thi"}</span>
                     </button>
+                    {studyExtras && (
+                      <>
+                        <Link
+                          href={`/study/flashcards?subject=${encodeURIComponent(subject.slug)}&topic=${ch.order}&tab=flashcards`}
+                          title="Flashcard chủ đề này"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-2.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                        >
+                          Thẻ
+                        </Link>
+                        <Link
+                          href={`/study/flashcards?subject=${encodeURIComponent(subject.slug)}&topic=${ch.order}&tab=summary`}
+                          title="Tóm tắt lý thuyết chủ đề này"
+                          className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          Lý thuyết
+                        </Link>
+                      </>
+                    )}
                     <button
                       type="button"
                       disabled={ch.questionCount === 0}

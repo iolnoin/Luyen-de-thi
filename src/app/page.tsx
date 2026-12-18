@@ -11,6 +11,7 @@ import {
   Sparkles,
   Target,
 } from "lucide-react";
+import { getSubjectStudyExtras } from "@/data/dem231";
 import { listSubjectSummaries, type SubjectSummaryItem } from "@/lib/storage/store";
 import { getSubjectColor } from "@/lib/theme-colors";
 import { cn, formatDateTime } from "@/lib/utils";
@@ -109,6 +110,10 @@ export default function HomePage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {subjects.map((subject) => {
               const style = getSubjectColor(subject.color);
+              const extras = getSubjectStudyExtras(subject.slug);
+              const totalWrittenExams = extras
+                ? extras.writtenSkillGroups.reduce((sum, g) => sum + g.exams.length, 0)
+                : 0;
               return (
                 <article
                   key={subject.id}
@@ -140,6 +145,26 @@ export default function HomePage() {
                     <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                       {subject.description || "Luyện đề theo từng chương và các bài test kĩ năng."}
                     </p>
+
+                    {extras && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {extras.hasOralExams && (
+                          <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            {extras.oralExams.length} đề vấn đáp
+                          </span>
+                        )}
+                        {extras.hasWrittenSkills && (
+                          <span className="rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">
+                            {totalWrittenExams} đề thi viết
+                          </span>
+                        )}
+                        {extras.hasFlashcards && (
+                          <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                            {extras.flashcards.length} flashcard
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center dark:bg-slate-800/60">
                       <div>

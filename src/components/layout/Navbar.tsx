@@ -40,7 +40,7 @@ export function Navbar() {
             href="/"
             className={cn(
               "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              normalized === "/" || normalized.startsWith("/subject")
+              normalized === "/" || normalized.startsWith("/subject") || normalized.startsWith("/study")
                 ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             )}

@@ -1,3 +1,4 @@
+import { dem231Chapters, dem231SkillTests } from "@/data/dem231";
 import { mlnChapters, mlnSkillTests } from "@/data/mln";
 import {
   generateChapterExam,
@@ -20,6 +21,7 @@ import type {
 import { slugify } from "@/lib/utils";
 
 export const STORAGE_KEY = "onthi_hub_db_v1";
+export const CURRENT_DB_VERSION = 2;
 
 export interface StoredSubject {
   id: string;
@@ -122,32 +124,81 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function buildDefaultDatabase(): LocalExamDatabase {
-  const subjectId = "subj-mln111";
-  const subjects: StoredSubject[] = [
-    {
-      id: subjectId,
-      slug: "triet-hoc-mac-lenin",
-      code: "MLN111",
-      name: "Triết học Mác - Lênin",
-      description:
-        "Ngân hàng đề cương đầy đủ 9 chương/bài (269 câu hỏi) với 3 bài test kĩ năng và đa dạng dạng câu hỏi.",
-      color: "indigo",
-      icon: "book",
-      createdAt: "2026-01-01T00:00:00.000Z",
-    },
-  ];
+interface BuiltinSeedSpec {
+  id: string;
+  slug: string;
+  code: string;
+  name: string;
+  description: string;
+  color: string;
+  icon: string;
+  createdAt: string;
+  chapterPrefix: string;
+  questionPrefix: string;
+  skillPrefix: string;
+  chapters: typeof mlnChapters;
+  skillTests: typeof mlnSkillTests;
+}
+
+const BUILTIN_SUBJECT_SPECS: BuiltinSeedSpec[] = [
+  {
+    id: "subj-mln111",
+    slug: "triet-hoc-mac-lenin",
+    code: "MLN111",
+    name: "Triết học Mác - Lênin",
+    description:
+      "Ngân hàng đề cương đầy đủ 9 chương/bài (269 câu hỏi) với 3 bài test kĩ năng và đa dạng dạng câu hỏi.",
+    color: "indigo",
+    icon: "book",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    chapterPrefix: "ch-mln",
+    questionPrefix: "q-mln",
+    skillPrefix: "st-mln",
+    chapters: mlnChapters,
+    skillTests: mlnSkillTests,
+  },
+  {
+    id: "subj-dem231",
+    slug: "toan-roi-rac",
+    code: "DEM231",
+    name: "Toán rời rạc",
+    description:
+      "Ôn thi kết thúc học phần Vấn đáp (6 đề minh họa), 15 đề Thực hành Kĩ năng 1–2–3, Trắc nghiệm & Flashcard 9 chủ đề.",
+    color: "emerald",
+    icon: "book",
+    createdAt: "2026-09-01T00:00:00.000Z",
+    chapterPrefix: "ch-dem",
+    questionPrefix: "q-dem",
+    skillPrefix: "st-dem",
+    chapters: dem231Chapters,
+    skillTests: dem231SkillTests,
+  },
+];
+
+const BUILTIN_SUBJECT_IDS = new Set(BUILTIN_SUBJECT_SPECS.map((s) => s.id));
+
+function seedBuiltinSubject(spec: BuiltinSeedSpec) {
+  const subject: StoredSubject = {
+    id: spec.id,
+    slug: spec.slug,
+    code: spec.code,
+    name: spec.name,
+    description: spec.description,
+    color: spec.color,
+    icon: spec.icon,
+    createdAt: spec.createdAt,
+  };
 
   const chapters: StoredChapter[] = [];
   const questions: StoredQuestion[] = [];
   const chapterIdByOrder = new Map<number, string>();
 
-  for (const ch of mlnChapters) {
-    const chId = `ch-mln-${ch.order}`;
+  for (const ch of spec.chapters) {
+    const chId = `${spec.chapterPrefix}-${ch.order}`;
     chapterIdByOrder.set(ch.order, chId);
     chapters.push({
       id: chId,
-      subjectId,
+      subjectId: spec.id,
       order: ch.order,
       shortTitle: ch.shortTitle,
       title: ch.title,
@@ -157,7 +208,7 @@ export function buildDefaultDatabase(): LocalExamDatabase {
 
     for (const q of ch.questions) {
       questions.push({
-        id: `q-mln-${ch.order}-${q.order}`,
+        id: `${spec.questionPrefix}-${ch.order}-${q.order}`,
         chapterId: chId,
         order: q.order,
         type: q.type,
@@ -170,9 +221,9 @@ export function buildDefaultDatabase(): LocalExamDatabase {
     }
   }
 
-  const skillTests: StoredSkillTest[] = mlnSkillTests.map((st) => ({
-    id: `st-mln-${st.order}`,
-    subjectId,
+  const skillTests: StoredSkillTest[] = spec.skillTests.map((st) => ({
+    id: `${spec.skillPrefix}-${st.order}`,
+    subjectId: spec.id,
     order: st.order,
     title: st.title,
     description: st.description,
@@ -183,13 +234,66 @@ export function buildDefaultDatabase(): LocalExamDatabase {
       .filter((id): id is string => Boolean(id)),
   }));
 
+  return { subject, chapters, skillTests, questions };
+}
+
+export function buildDefaultDatabase(): LocalExamDatabase {
+  const subjects: StoredSubject[] = [];
+  const chapters: StoredChapter[] = [];
+  const skillTests: StoredSkillTest[] = [];
+  const questions: StoredQuestion[] = [];
+
+  for (const spec of BUILTIN_SUBJECT_SPECS) {
+    const seeded = seedBuiltinSubject(spec);
+    subjects.push(seeded.subject);
+    chapters.push(...seeded.chapters);
+    skillTests.push(...seeded.skillTests);
+    questions.push(...seeded.questions);
+  }
+
   return {
-    version: 1,
+    version: CURRENT_DB_VERSION,
     subjects,
     chapters,
     skillTests,
     questions,
     attempts: [],
+  };
+}
+
+export function migrateDatabaseIfNeeded(db: LocalExamDatabase): {
+  db: LocalExamDatabase;
+  migrated: boolean;
+} {
+  if ((db.version ?? 1) >= CURRENT_DB_VERSION) {
+    return { db, migrated: false };
+  }
+
+  let nextSubjects = [...db.subjects];
+  let nextChapters = [...db.chapters];
+  let nextSkillTests = [...db.skillTests];
+  let nextQuestions = [...db.questions];
+
+  for (const spec of BUILTIN_SUBJECT_SPECS) {
+    if (!nextSubjects.some((s) => s.id === spec.id || s.slug === spec.slug)) {
+      const seeded = seedBuiltinSubject(spec);
+      nextSubjects.push(seeded.subject);
+      nextChapters.push(...seeded.chapters);
+      nextSkillTests.push(...seeded.skillTests);
+      nextQuestions.push(...seeded.questions);
+    }
+  }
+
+  return {
+    db: {
+      ...db,
+      version: CURRENT_DB_VERSION,
+      subjects: nextSubjects,
+      chapters: nextChapters,
+      skillTests: nextSkillTests,
+      questions: nextQuestions,
+    },
+    migrated: true,
   };
 }
 
@@ -210,7 +314,7 @@ export function loadDatabase(): LocalExamDatabase {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(initial));
       return initial;
     }
-    return {
+    const baseDb: LocalExamDatabase = {
       version: parsed.version ?? 1,
       subjects: parsed.subjects ?? [],
       chapters: parsed.chapters ?? [],
@@ -218,6 +322,11 @@ export function loadDatabase(): LocalExamDatabase {
       questions: parsed.questions ?? [],
       attempts: parsed.attempts ?? [],
     };
+    const { db, migrated } = migrateDatabaseIfNeeded(baseDb);
+    if (migrated) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+    return db;
   } catch {
     return buildDefaultDatabase();
   }
@@ -232,14 +341,14 @@ export function resetDefaultSubject(): LocalExamDatabase {
   const current = loadDatabase();
   const defaults = buildDefaultDatabase();
 
-  const otherSubjects = current.subjects.filter((s) => s.id !== "subj-mln111");
-  const otherChapters = current.chapters.filter((c) => c.subjectId !== "subj-mln111");
+  const otherSubjects = current.subjects.filter((s) => !BUILTIN_SUBJECT_IDS.has(s.id));
+  const otherChapters = current.chapters.filter((c) => !BUILTIN_SUBJECT_IDS.has(c.subjectId));
   const otherChapterIds = new Set(otherChapters.map((c) => c.id));
   const otherQuestions = current.questions.filter((q) => otherChapterIds.has(q.chapterId));
-  const otherSkills = current.skillTests.filter((st) => st.subjectId !== "subj-mln111");
+  const otherSkills = current.skillTests.filter((st) => !BUILTIN_SUBJECT_IDS.has(st.subjectId));
 
   const next: LocalExamDatabase = {
-    version: 1,
+    version: CURRENT_DB_VERSION,
     subjects: [...defaults.subjects, ...otherSubjects],
     chapters: [...defaults.chapters, ...otherChapters],
     skillTests: [...defaults.skillTests, ...otherSkills],
